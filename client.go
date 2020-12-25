@@ -29,24 +29,45 @@ type Client struct {
 	path       string
 	statusCode int
 	header     http.Header
+	respHeader http.Header
 	respBody   interface{}
 	respType   string
 	handler    http.HandlerFunc
 }
 
 func New() *Client {
-
-	return &Client{}
+	return &Client{header: make(http.Header), respHeader: make(http.Header)}
 }
 
 func (c *Client) getHandler() http.HandlerFunc {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c.method != r.Method {
+			panic("method request does not match with register method")
+		}
+
+		if c.path != r.URL.Path {
+			panic("path request does not match with register path")
+		}
+		/* set status code */
 		w.WriteHeader(c.statusCode)
+		/* set header */
+		if len(c.header) > 0 {
+			for key, val := range c.header {
+				if len(val) > 0 {
+					for _, v := range val {
+						w.Header().Add(key, v)
+						c.respHeader.Add(key, v)
+					}
+				}
+			}
+		}
+
+		/* set body */
 		switch c.respType {
 		case respTypeString:
 			var buf bytes.Buffer
 			if _, err := io.Copy(&buf, bytes.NewReader([]byte(c.respBody.(string)))); err != nil {
-				panic(fmt.Sprintf("faile to copy body"))
+				panic(fmt.Sprintf("fail to copy body"))
 			}
 			w.Write(buf.Bytes())
 			break
@@ -57,7 +78,7 @@ func (c *Client) getHandler() http.HandlerFunc {
 		case respTypeRaw:
 			var buf bytes.Buffer
 			if _, err := io.Copy(&buf, c.respBody.(io.ReadCloser)); err != nil {
-				panic(fmt.Sprintf("faile to copy body"))
+				panic(fmt.Sprintf("fail to copy body"))
 			}
 			w.Write(buf.Bytes())
 			break
@@ -78,14 +99,21 @@ func (c *Client) Reply(status int) *Client {
 	return c
 }
 
+func (c *Client) AddHeader(key, val string) *Client {
+	c.header.Add(key, val)
+	return c
+}
+
 /* request body */
 func (c *Client) RawBody(val io.ReadCloser) *Client {
+	c.respType = respTypeRaw
 	c.respBody = val
 	c.handler = c.getHandler()
 	return c
 }
 
 func (c *Client) BodyString(val string) *Client {
+	c.respType = respTypeString
 	c.respBody = val
 	c.handler = c.getHandler()
 	return c
@@ -96,6 +124,7 @@ func (c *Client) BodyJSON(val interface{}) *Client {
 	if err != nil {
 		panic(fmt.Sprintf("fail to parse json: %s", err.Error()))
 	}
+	c.respType = respTypeJSON
 	c.respBody = bu
 	c.handler = c.getHandler()
 	return c
@@ -144,7 +173,10 @@ func (c *Client) GetStatusCode() int {
 	return c.statusCode
 }
 func (c *Client) GetHeader() http.Header {
-	return c.header
+	return c.respHeader
+}
+func (c *Client) GetBody() interface{} {
+	return c.respBody
 }
 
 func (c *Client) SetHandlerFunc(function http.HandlerFunc) {
