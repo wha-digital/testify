@@ -1,3 +1,3 @@
-module gitlab.whabitofficial.com/backend/testify
+module github.com/wha-digital/whabit-backend-testify
 
-go 1.15
+go 1.24.5

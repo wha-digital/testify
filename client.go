@@ -67,21 +67,18 @@ func (c *Client) getHandler() http.HandlerFunc {
 		case respTypeString:
 			var buf bytes.Buffer
 			if _, err := io.Copy(&buf, bytes.NewReader([]byte(c.respBody.(string)))); err != nil {
-				panic(fmt.Sprintf("fail to copy body"))
+				panic("fail to copy body")
 			}
 			w.Write(buf.Bytes())
-			break
 		case respTypeJSON:
 			var buf = bytes.NewBuffer(c.respBody.([]byte))
 			w.Write(buf.Bytes())
-			break
 		case respTypeRaw:
 			var buf bytes.Buffer
 			if _, err := io.Copy(&buf, c.respBody.(io.ReadCloser)); err != nil {
-				panic(fmt.Sprintf("fail to copy body"))
+				panic("fail to copy body")
 			}
 			w.Write(buf.Bytes())
-			break
 		}
 	})
 }
